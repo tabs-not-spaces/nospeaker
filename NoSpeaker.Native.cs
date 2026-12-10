@@ -124,6 +124,14 @@ namespace NoSpeaker
 
         public static void Initialize(bool external)
         {
+            if (_actuator != IntPtr.Zero || _deviceList != IntPtr.Zero || _multiTouch != IntPtr.Zero || _coreFoundation != IntPtr.Zero)
+                throw new InvalidOperationException("The trackpad is already open.");
+            _closed = false;
+            _stopRequested = false;
+            _skipRequested = false;
+            _jumpToCredits = false;
+            _atCredits = false;
+            lock (ContactLock) { _touchDown = false; _touchX = _touchY = _touchSize = 0; }
             if (!OperatingSystem.IsMacOS())
                 throw new PlatformNotSupportedException("NO SPEAKER needs macOS and a Force Touch trackpad.");
 
@@ -637,6 +645,23 @@ namespace NoSpeaker
                 double step = Math.Max(1, Math.Round(0.02 * frequency)) / frequency;
                 Play(new[] { new Tone(frequency, 1) }, step * 1000, 1);
                 t += step; WaitUntil(start + t);
+            }
+        }
+
+        public static void PlaySong(double[] frequencies, double[] beats, double tempo, float level)
+        {
+            double start = Now(), at = 0;
+            for (int i = 0; i < frequencies.Length && !_stopRequested && !_jumpToCredits && !_skipRequested; i++)
+            {
+                double end = at + beats[i] * 60 / tempo;
+                while (at < end && !_stopRequested && !_jumpToCredits && !_skipRequested)
+                {
+                    double step = Math.Min(0.02, end - at);
+                    if (frequencies[i] > 0)
+                        Play(new[] { new Tone(frequencies[i], 1) }, step * 1000, level);
+                    at += step;
+                    WaitUntil(start + at);
+                }
             }
         }
 

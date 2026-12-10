@@ -73,4 +73,72 @@ if (-not $IsMacOS) {
     $errorOutput = & $pwsh -NoLogo -NoProfile -File $app --sweep 2>&1
     Assert ($LASTEXITCODE -ne 0 -and ($errorOutput -join "`n") -match 'needs macOS') 'Non-macOS platforms must fail clearly.'
 }
+
+Import-Module (Join-Path $root 'NoSpeaker.psm1') -Force
+Import-Module (Join-Path $root 'NoSpeaker.psm1') -Force
+$module = Get-Module NoSpeaker
+Assert ($null -ne (Get-Command Invoke-NoSpeakerSpeech -ErrorAction SilentlyContinue)) 'Speech should be exported.'
+Assert ($null -ne (Get-Command Invoke-NoSpeakerSong -ErrorAction SilentlyContinue)) 'Song playback should be exported.'
+Assert ($null -ne (Get-Command Invoke-NoSpeakerShow -ErrorAction SilentlyContinue)) 'The show should be exported.'
+
+$song = & $module {
+    ConvertTo-NoSpeakerSong @(
+        @{ Note = 'A4'; Beats = 1 }
+        @{ Note = 'c#6'; Beats = 0.5 }
+        @{ Note = 'Rest'; Beats = 2 }
+    ) 120
+}
+Assert ([Math]::Abs($song.Frequencies[0] - 440) -lt 0.001) 'A4 should be 440 Hz.'
+Assert ([Math]::Abs($song.Frequencies[1] - 1108.7305) -lt 0.001) 'Sharps and lowercase notes should convert correctly.'
+Assert ($song.Frequencies[2] -eq 0 -and $song.Beats[1] -eq 0.5 -and $song.Beats[2] -eq 2) 'Rests and fractional beat lengths should be preserved.'
+
+foreach ($badNote in @(
+    @{ Note = 'H6'; Beats = 1 }
+    @{ Note = 'C2'; Beats = 1 }
+    @{ Note = 'C6'; Beats = 0 }
+    @{ Note = 'C6'; Beats = 'NaN' }
+    @{ Note = 'C6' }
+)) {
+    $failed = $false
+    try { Invoke-NoSpeakerSong -Notes @($badNote) } catch { $failed = $true }
+    Assert $failed 'Invalid song entries must fail before attempting playback.'
+}
+foreach ($tempo in @(0, [double]::NaN, [double]::PositiveInfinity)) {
+    $failed = $false
+    try { Invoke-NoSpeakerSong -Notes @(@{ Note = 'A4'; Beats = 1 }) -Tempo $tempo } catch { $failed = $true }
+    Assert $failed 'Invalid tempos must fail before attempting playback.'
+}
+& $module {
+    function script:Invoke-NoSpeakerSession {
+        param([bool]$External, [scriptblock]$Action)
+        $script:LastSession = @{ External = $External; Song = $song; Text = $Text }
+    }
+}
+Invoke-NoSpeakerSong -Notes @(@{ Note = 'A4'; Beats = 0.5 }) -Tempo 90 -External
+$session = & $module { $script:LastSession }
+Assert ($session.External -and $session.Song.Tempo -eq 90 -and $session.Song.Frequencies[0] -eq 440 -and $session.Song.Beats[0] -eq 0.5) 'Song playback must pass the converted song and device selection to the session.'
+'hello', 'again' | Invoke-NoSpeakerSpeech -External
+$session = & $module { $script:LastSession }
+Assert ($session.External -and $session.Text -eq 'again') 'Speech should accept pipeline input and select the requested device.'
+Remove-Module NoSpeaker
+Import-Module (Join-Path $root 'NoSpeaker.psm1')
+if (-not $IsMacOS) {
+    foreach ($attempt in 1..2) {
+        $failed = $false
+        try { Invoke-NoSpeakerSpeech 'hello' } catch { $failed = $_.Exception.ToString() -match 'needs macOS' }
+        Assert $failed 'Repeated module playback should report the platform error.'
+    }
+}
+
+$stop = [NoSpeaker.Native].GetField('_stopRequested', $flags)
+$jump = [NoSpeaker.Native].GetField('_jumpToCredits', $flags)
+$skip = [NoSpeaker.Native].GetField('_skipRequested', $flags)
+if (-not $IsMacOS) {
+    $stop.SetValue($null, $true)
+    $jump.SetValue($null, $true)
+    $skip.SetValue($null, $true)
+    try { [NoSpeaker.Native]::Initialize($false) } catch {}
+    Assert (-not [NoSpeaker.Native]::StopRequested -and -not [NoSpeaker.Native]::JumpToCredits -and -not [NoSpeaker.Native]::SkipRequested) 'Initialization must reset playback state for the next command.'
+    [NoSpeaker.Native]::Close()
+}
 Write-Output 'All non-hardware tests passed.'

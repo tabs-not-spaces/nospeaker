@@ -16,7 +16,7 @@ There's no speaker in a MacBook trackpad, just a small haptic motor that taps th
 NO SPEAKER drives that motor up to 4,000 times a second, fast enough to make sound you can hear, and turns it
 into a voice. It talks, sings, raps, and becomes an instrument under your finger.
 
-One command. No speakers used.
+No speakers used.
 
 [Watch the demo on X](https://x.com/codycollier/status/2124505859883716918), with the sound on.
 
@@ -33,40 +33,17 @@ These controls are not available in `--plain` mode.
 
 ## 02 / run it
 
-`[ one line ]`
-
-```sh
-curl -fsSL a90.com/nospeaker | sh
-```
-
-Downloads the latest release to `~/.local/bin` and starts the show. It needs PowerShell 7.4 or newer
-(`pwsh`) already installed. `a90.com/nospeaker` points to [play.sh](play.sh) in this repo, so you can
-read what it runs first. This installer requires a release built from the PowerShell version; existing
-Swift release archives do not include its support files.
-
-`[ download ]`
-
-Install PowerShell 7.4 or newer, grab `nospeaker.zip` from the
-[latest release](https://github.com/os6/nospeaker/releases/latest), unzip it and run `./nospeaker` in
-Terminal. The archive contains the launcher, the PowerShell app and its native interop source; it does
-not contain a compiled or notarized binary.
-
-`[ from source ]`
-
-Needs PowerShell 7.4 or newer (`pwsh`); Xcode and Swift are not needed. `build.sh` checks that the
-PowerShell and native support source load, then packages the three files for a release.
+Install PowerShell 7.4 or newer (`pwsh`); Xcode and Swift are not needed. Clone the source and run
+the show:
 
 ```sh
 git clone https://github.com/os6/nospeaker
 cd nospeaker
-./build.sh
-./nospeaker
+pwsh -NoProfile -File ./nospeaker.ps1
 ```
 
-PowerShell uses its bundled .NET runtime to compile the C# interop and audio engine when the app starts.
-Run `./build.sh` on a machine with PowerShell installed to create `dist/nospeaker.zip`.
-To remove an installation, delete `~/.local/bin/nospeaker`, `~/.local/bin/nospeaker.ps1`, and
-`~/.local/bin/NoSpeaker.Native.cs`.
+PowerShell uses its bundled .NET runtime to compile the C# interop and audio engine when the module loads.
+Keep `nospeaker.ps1`, `NoSpeaker.psm1`, and `NoSpeaker.Native.cs` together when copying the project.
 
 The rewrite uses simpler static terminal screens than the Swift show and does not detect speaker mute state;
 mute the Mac yourself before starting.
@@ -74,14 +51,38 @@ mute the Mac yourself before starting.
 ## 03 / play with it
 
 ```text
-./nospeaker "hello there"            say anything
-./nospeaker --voice Daniel "hello"   in another macOS voice
-./nospeaker --sweep                  a rising tone, 100 Hz to 4 kHz
+pwsh -File ./nospeaker.ps1 "hello there"            say anything
+pwsh -File ./nospeaker.ps1 --voice Daniel "hello"   in another macOS voice
+pwsh -File ./nospeaker.ps1 --sweep                  a rising tone, 100 Hz to 4 kHz
 
 --dark                               white on black
 --plain                              no visuals, plain text
 --external                           play through an external Magic Trackpad
 ```
+
+For reusable commands, start `pwsh` and import the module:
+
+```powershell
+Import-Module ./NoSpeaker.psm1
+Invoke-NoSpeakerSpeech "Hello from my trackpad"
+Invoke-NoSpeakerSpeech "Hello" -Voice Daniel -External
+
+$song = @(
+    @{ Note = 'C6'; Beats = 1 }
+    @{ Note = 'E6'; Beats = 0.5 }
+    @{ Note = 'G6'; Beats = 0.5 }
+    @{ Note = 'Rest'; Beats = 1 }
+    @{ Note = 'C7'; Beats = 2 }
+)
+Invoke-NoSpeakerSong -Notes $song -Tempo 120 -Level 0.8
+Invoke-NoSpeakerShow -Plain
+```
+
+Each song entry is a hashtable with `Note` and `Beats`. Notes use scientific pitch notation with optional
+sharps (such as `F#5`) or `Rest`; supported pitches are 100–4,000 Hz. Beats must be greater than zero and at
+most 64, tempo is 20–400 beats per minute (default 120), and level is 0–1 (default 1). Commands also accept
+`-External` for a Magic Trackpad. Module commands run synchronously and open and close the trackpad for each
+call; the show retains its interactive controls.
 
 ## 04 / needs
 
@@ -151,7 +152,8 @@ because the motor's strength is split fewer ways.
 It sounds robotic, and it's much easier to follow when you can read along, which is why the show displays
 each line as it speaks.
 
-**The code.** [nospeaker.ps1](nospeaker.ps1) handles the command line and show flow.
+**The code.** [nospeaker.ps1](nospeaker.ps1) is the command-line entry point; [NoSpeaker.psm1](NoSpeaker.psm1)
+provides the reusable commands and show flow.
 [NoSpeaker.Native.cs](NoSpeaker.Native.cs) supplies the macOS interop, speech analysis and timing-sensitive haptics;
 PowerShell compiles it at launch using its .NET runtime.
 Run the non-hardware checks with `pwsh -NoProfile -File ./tests/NoSpeaker.Tests.ps1`.
