@@ -9,6 +9,7 @@
     FunctionsToExport = @(
         'Invoke-NoSpeakerSpeech'
         'Invoke-NoSpeakerSong'
+        'Invoke-NoSpeakerSparkle'
         'Invoke-NoSpeakerShow'
         'Invoke-NoSpeakerCli'
     )

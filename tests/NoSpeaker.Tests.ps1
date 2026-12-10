@@ -90,7 +90,36 @@ Import-Module $modulePath -Force
 $module = Get-Module NoSpeaker
 Assert ($null -ne (Get-Command Invoke-NoSpeakerSpeech -ErrorAction SilentlyContinue)) 'Speech should be exported.'
 Assert ($null -ne (Get-Command Invoke-NoSpeakerSong -ErrorAction SilentlyContinue)) 'Song playback should be exported.'
+Assert ($null -ne (Get-Command Invoke-NoSpeakerSparkle -ErrorAction SilentlyContinue)) 'Sparkle should be exported.'
 Assert ($null -ne (Get-Command Invoke-NoSpeakerShow -ErrorAction SilentlyContinue)) 'The show should be exported.'
+
+$sparkleTest = @'
+Add-Type @"
+namespace NoSpeaker {
+    public static class Native {
+        public static int Opened, Played, Closed;
+        public static bool External;
+        public static void Initialize(bool external) { Opened++; External = external; }
+        public static void Sparkle() { Played++; }
+        public static void Close() { Closed++; }
+    }
+}
+"@
+Import-Module $env:NoSpeakerTestModulePath
+Invoke-NoSpeakerSparkle -External
+if ([NoSpeaker.Native]::Opened -ne 1 -or [NoSpeaker.Native]::Played -ne 1 -or
+    [NoSpeaker.Native]::Closed -ne 1 -or -not [NoSpeaker.Native]::External) {
+    throw 'Sparkle must open the selected trackpad, play, and close it.'
+}
+'@
+$oldTestModulePath = $env:NoSpeakerTestModulePath
+try {
+    $env:NoSpeakerTestModulePath = $modulePath
+    & $pwsh -NoLogo -NoProfile -Command $sparkleTest
+    Assert ($LASTEXITCODE -eq 0) 'Sparkle should run within a trackpad session.'
+} finally {
+    $env:NoSpeakerTestModulePath = $oldTestModulePath
+}
 
 $song = & $module {
     ConvertTo-NoSpeakerSong @(

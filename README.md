@@ -66,6 +66,7 @@ For reusable commands, start `pwsh` and import the module:
 Import-Module ./NoSpeaker/NoSpeaker.psd1
 Invoke-NoSpeakerSpeech "Hello from my trackpad"
 Invoke-NoSpeakerSpeech "Hello" -Voice Daniel -External
+Invoke-NoSpeakerSparkle
 
 $song = @(
     @{ Note = 'C6'; Beats = 1 }

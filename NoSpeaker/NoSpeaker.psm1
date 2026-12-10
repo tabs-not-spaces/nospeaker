@@ -250,6 +250,14 @@ function Invoke-NoSpeakerSong {
     }
 }
 
+function Invoke-NoSpeakerSparkle {
+    [CmdletBinding()]
+    param([switch]$External)
+    Invoke-NoSpeakerSession $External {
+        [NoSpeaker.Native]::Sparkle()
+    }
+}
+
 function Invoke-NoSpeakerShow {
     [CmdletBinding()]
     param([string]$Voice, [switch]$External, [switch]$Dark, [switch]$Plain)
@@ -316,4 +324,4 @@ function Invoke-NoSpeakerCli {
     }
 }
 
-Export-ModuleMember -Function Invoke-NoSpeakerSpeech, Invoke-NoSpeakerSong, Invoke-NoSpeakerShow, Invoke-NoSpeakerCli
+Export-ModuleMember -Function Invoke-NoSpeakerSpeech, Invoke-NoSpeakerSong, Invoke-NoSpeakerSparkle, Invoke-NoSpeakerShow, Invoke-NoSpeakerCli
