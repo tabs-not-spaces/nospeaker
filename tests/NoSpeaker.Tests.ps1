@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-Add-Type -Path (Join-Path $root 'NoSpeaker.Native.cs')
+$modulePath = Join-Path $root 'NoSpeaker/NoSpeaker.psd1'
+Add-Type -Path (Join-Path $root 'NoSpeaker/NoSpeaker.Native.cs')
 
 function Assert($Condition, [string]$Message) {
     if (-not $Condition) { throw $Message }
@@ -74,8 +75,18 @@ if (-not $IsMacOS) {
     Assert ($LASTEXITCODE -ne 0 -and ($errorOutput -join "`n") -match 'needs macOS') 'Non-macOS platforms must fail clearly.'
 }
 
-Import-Module (Join-Path $root 'NoSpeaker.psm1') -Force
-Import-Module (Join-Path $root 'NoSpeaker.psm1') -Force
+$manifest = Test-ModuleManifest -Path $modulePath
+Assert ($manifest.Version -eq [version]'0.1.0') 'The module manifest should be valid.'
+$oldModulePath = $env:PSModulePath
+try {
+    $env:PSModulePath = $root + [IO.Path]::PathSeparator + $oldModulePath
+    $discoveredPath = & $pwsh -NoLogo -NoProfile -Command 'Import-Module NoSpeaker; (Get-Module NoSpeaker).ModuleBase'
+    Assert ($LASTEXITCODE -eq 0 -and $discoveredPath -eq (Split-Path -Parent $modulePath)) 'The module should be importable by name from PSModulePath.'
+} finally {
+    $env:PSModulePath = $oldModulePath
+}
+Import-Module $modulePath -Force
+Import-Module $modulePath -Force
 $module = Get-Module NoSpeaker
 Assert ($null -ne (Get-Command Invoke-NoSpeakerSpeech -ErrorAction SilentlyContinue)) 'Speech should be exported.'
 Assert ($null -ne (Get-Command Invoke-NoSpeakerSong -ErrorAction SilentlyContinue)) 'Song playback should be exported.'
@@ -121,7 +132,7 @@ Assert ($session.External -and $session.Song.Tempo -eq 90 -and $session.Song.Fre
 $session = & $module { $script:LastSession }
 Assert ($session.External -and $session.Text -eq 'again') 'Speech should accept pipeline input and select the requested device.'
 Remove-Module NoSpeaker
-Import-Module (Join-Path $root 'NoSpeaker.psm1')
+Import-Module $modulePath
 if (-not $IsMacOS) {
     foreach ($attempt in 1..2) {
         $failed = $false

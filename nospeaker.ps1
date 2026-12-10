@@ -1,5 +1,5 @@
 try {
-    Import-Module (Join-Path $PSScriptRoot 'NoSpeaker.psm1') -ErrorAction Stop
+    Import-Module (Join-Path $PSScriptRoot 'NoSpeaker/NoSpeaker.psd1') -ErrorAction Stop
     Invoke-NoSpeakerCli -Arguments $args
 } catch {
     $exception = $_.Exception

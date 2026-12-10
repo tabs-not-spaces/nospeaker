@@ -43,7 +43,7 @@ pwsh -NoProfile -File ./nospeaker.ps1
 ```
 
 PowerShell uses its bundled .NET runtime to compile the C# interop and audio engine when the module loads.
-Keep `nospeaker.ps1`, `NoSpeaker.psm1`, and `NoSpeaker.Native.cs` together when copying the project.
+Keep `nospeaker.ps1` alongside the `NoSpeaker` module directory when copying the project.
 
 The rewrite uses simpler static terminal screens than the Swift show and does not detect speaker mute state;
 mute the Mac yourself before starting.
@@ -63,7 +63,7 @@ pwsh -File ./nospeaker.ps1 --sweep                  a rising tone, 100 Hz to 4 k
 For reusable commands, start `pwsh` and import the module:
 
 ```powershell
-Import-Module ./NoSpeaker.psm1
+Import-Module ./NoSpeaker/NoSpeaker.psd1
 Invoke-NoSpeakerSpeech "Hello from my trackpad"
 Invoke-NoSpeakerSpeech "Hello" -Voice Daniel -External
 
@@ -83,6 +83,9 @@ sharps (such as `F#5`) or `Rest`; supported pitches are 100–4,000 Hz. Beats mu
 most 64, tempo is 20–400 beats per minute (default 120), and level is 0–1 (default 1). Commands also accept
 `-External` for a Magic Trackpad. Module commands run synchronously and open and close the trackpad for each
 call; the show retains its interactive controls.
+
+To make the module available by name from any directory, copy the complete `NoSpeaker` directory to a
+directory in `$env:PSModulePath`, then run `Import-Module NoSpeaker`.
 
 ## 04 / needs
 
@@ -152,9 +155,9 @@ because the motor's strength is split fewer ways.
 It sounds robotic, and it's much easier to follow when you can read along, which is why the show displays
 each line as it speaks.
 
-**The code.** [nospeaker.ps1](nospeaker.ps1) is the command-line entry point; [NoSpeaker.psm1](NoSpeaker.psm1)
-provides the reusable commands and show flow.
-[NoSpeaker.Native.cs](NoSpeaker.Native.cs) supplies the macOS interop, speech analysis and timing-sensitive haptics;
+**The code.** [nospeaker.ps1](nospeaker.ps1) is the command-line entry point; [NoSpeaker.psm1](NoSpeaker/NoSpeaker.psm1)
+provides the reusable commands and show flow, with its manifest in [NoSpeaker.psd1](NoSpeaker/NoSpeaker.psd1).
+[NoSpeaker.Native.cs](NoSpeaker/NoSpeaker.Native.cs) supplies the macOS interop, speech analysis and timing-sensitive haptics;
 PowerShell compiles it at launch using its .NET runtime.
 Run the non-hardware checks with `pwsh -NoProfile -File ./tests/NoSpeaker.Tests.ps1`.
 
