@@ -204,4 +204,106 @@ if (-not $IsMacOS) {
     Assert (-not [NoSpeaker.Native]::StopRequested -and -not [NoSpeaker.Native]::JumpToCredits -and -not [NoSpeaker.Native]::SkipRequested) 'Initialization must reset playback state for the next command.'
     [NoSpeaker.Native]::Close()
 }
+$mouseTest = @'
+$source = (Get-Content -Raw $env:NoSpeakerTestMouseSource) + @"
+namespace NoSpeakerTests {
+    public sealed class FakeMouse : NoSpeaker.IHidReportChannel {
+        public byte Slot = 0xFF, Feature = 11, Flags = 1, Level = 60, Status = 0;
+        public uint Mask = (1u << 0x0C) | (1u << 0x02);
+        public System.Collections.Generic.List<byte[]> Written = new System.Collections.Generic.List<byte[]>();
+        public System.Collections.Generic.List<byte> Played = new System.Collections.Generic.List<byte>();
+        public bool Disposed;
+        readonly System.Collections.Generic.Queue<byte[]> _replies = new System.Collections.Generic.Queue<byte[]>();
+        static byte[] Long(params byte[] bytes) { var r = new byte[20]; System.Array.Copy(bytes, r, bytes.Length); return r; }
+        public void Write(byte[] r) {
+            Written.Add((byte[])r.Clone());
+            _replies.Enqueue(Long(0x11, r[1], 0x05, 0x00, 0x99));
+            if (r[1] != Slot) {
+                if (r[1] == 0xFF) _replies.Enqueue(new byte[] { 0x10, 0xFF, 0x8F, r[2], r[3], 0x01, 0 });
+                return;
+            }
+            if (r[2] == 0) { _replies.Enqueue(Long(0x11, r[1], 0, r[3], r[4] == 0x19 && r[5] == 0xB0 ? Feature : (byte)0)); return; }
+            int fn = r[3] >> 4;
+            if (fn == 0) _replies.Enqueue(Long(0x11, r[1], r[2], r[3], 0, 0, 0, 0, (byte)(Mask >> 24), (byte)(Mask >> 16), (byte)(Mask >> 8), (byte)Mask));
+            else if (fn == 1) _replies.Enqueue(Long(0x11, r[1], r[2], r[3], Flags, Level));
+            else if (fn == 3) _replies.Enqueue(Long(0x11, r[1], r[2], r[3], Status));
+            else if (fn == 4) { Played.Add(r[4]); _replies.Enqueue(Long(0x11, r[1], r[2], r[3])); }
+        }
+        public byte[] Read(int timeoutMs) => _replies.Count > 0 ? _replies.Dequeue() : null;
+        public void Dispose() { Disposed = true; }
+    }
+}
+"@
+Add-Type -TypeDefinition $source
+function Assert($Condition, [string]$Message) { if (-not $Condition) { throw $Message } }
+
+$packet = [NoSpeaker.Hidpp]::BuildRequest(0xFF, 11, 4, [byte[]]@(0x0C))
+Assert (($packet -join ',') -eq '17,255,11,77,12,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0') 'Play requests must be 20-byte HID++ long reports.'
+$failed = $false
+try { [NoSpeaker.Hidpp]::MatchReply($packet, [byte[]]@(0x11, 0xFF, 0xFF, 11, 0x4D, 0x05, 0)) } catch { $failed = $_.Exception.InnerException.ErrorCode -eq 5 }
+Assert $failed 'HID++ error replies must raise their error code.'
+Assert ($null -eq [NoSpeaker.Hidpp]::MatchReply($packet, [byte[]]@(0x11, 0xFF, 0x05, 0, 0x99, 0, 0))) 'Unrelated reports must be ignored.'
+
+$fake = [NoSpeakerTests.FakeMouse]::new()
+$fake.Slot = 2
+Assert ([NoSpeaker.Mouse]::Attach($fake, 'MX Master 4')) 'A mouse behind a receiver should be found by slot.'
+$info = [NoSpeaker.Mouse]::Info
+Assert ($info.Connection -eq 'Receiver slot 2' -and $info.Enabled -and $info.Intensity -eq 60) 'Mouse info should describe the connection and configuration.'
+Assert (($info.Waveforms -join ',') -eq 'SHARP_COLLISION,KNOCK') 'Supported waveforms should come from the capability mask.'
+[NoSpeaker.Mouse]::Play('knock')
+Assert ($fake.Played.Count -eq 1 -and $fake.Played[0] -eq 0x0C) 'Play should send the waveform ID.'
+$writes = $fake.Written.Count
+$failed = $false
+try { [NoSpeaker.Mouse]::Play('JINGLE') } catch { $failed = $_.Exception.Message -match "doesn't support" }
+Assert ($failed -and $fake.Written.Count -eq $writes) 'Unsupported waveforms must fail before anything is sent.'
+[NoSpeaker.Mouse]::PlayPattern([string[]]@('KNOCK', 'Rest', 'SHARP_COLLISION'), [double[]]@(0.05, 0.05, 0))
+Assert (($fake.Played -join ',') -eq '12,12,2') 'Patterns should play waveforms in order and skip rests.'
+[NoSpeaker.Mouse]::Sparkle()
+Assert (($fake.Played -join ',') -eq '12,12,2,2') 'Sparkle should skip waveforms the mouse lacks.'
+$fake.Status = 1
+$failed = $false
+try { [NoSpeaker.Mouse]::Play('KNOCK') } catch { $failed = $_.Exception.Message -match "isn't ready" }
+Assert $failed 'A busy motor must be reported.'
+[NoSpeaker.Mouse]::Close()
+Assert ($fake.Disposed -and $null -eq [NoSpeaker.Mouse]::Info) 'Close should release the channel.'
+
+$fake = [NoSpeakerTests.FakeMouse]::new()
+$fake.Flags = 0
+Assert ([NoSpeaker.Mouse]::Attach($fake, 'MX Master 4')) 'A direct mouse should be found.'
+$failed = $false
+try { [NoSpeaker.Mouse]::Play('KNOCK') } catch { $failed = $_.Exception.Message -match 'turned off' }
+Assert ($failed -and $fake.Played.Count -eq 0) 'Disabled haptics must be reported without playing.'
+[NoSpeaker.Mouse]::Close()
+$fake = [NoSpeakerTests.FakeMouse]::new()
+$fake.Feature = 0
+Assert (-not [NoSpeaker.Mouse]::Attach($fake, 'MX Keys')) 'Devices without haptics must be skipped.'
+'@
+$oldMouseSource = $env:NoSpeakerTestMouseSource
+try {
+    $env:NoSpeakerTestMouseSource = Join-Path $root 'NoSpeaker/NoSpeaker.Mouse.cs'
+    & $pwsh -NoLogo -NoProfile -Command $mouseTest
+    Assert ($LASTEXITCODE -eq 0) 'Mouse haptics should work against a simulated mouse.'
+} finally {
+    $env:NoSpeakerTestMouseSource = $oldMouseSource
+}
+
+$module = Get-Module NoSpeaker
+$rhythm = & $module {
+    ConvertTo-NoSpeakerMousePattern @(
+        @{ Waveform = 'knock'; Beats = 1 }
+        @{ Waveform = 'Rest'; Beats = 0.5 }
+    ) 120
+}
+Assert ($rhythm.Waveforms[0] -eq 'knock' -and $rhythm.Seconds[0] -eq 0.5 -and $rhythm.Seconds[1] -eq 0.25) 'Rhythm beats should convert to seconds.'
+foreach ($badEntry in @(@{ Waveform = 'BOOM'; Beats = 1 }, @{ Waveform = 'KNOCK'; Beats = 0 }, @{ Waveform = 'KNOCK' })) {
+    $failed = $false
+    try { Invoke-NoSpeakerMouseRhythm -Pattern @($badEntry) } catch { $failed = $true }
+    Assert $failed 'Invalid rhythm entries must fail before opening the mouse.'
+}
+if (-not $IsWindows -and -not $IsMacOS) {
+    $failed = $false
+    try { Invoke-NoSpeakerMouseSparkle } catch { $failed = $_.Exception.ToString() -match 'need Windows or macOS' }
+    Assert $failed 'Mouse commands must fail clearly on unsupported platforms.'
+}
+
 Write-Output 'All non-hardware tests passed.'

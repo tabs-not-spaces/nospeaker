@@ -10,6 +10,14 @@ if (-not (Test-Path -LiteralPath $nativeSource -PathType Leaf)) {
 if (-not ('NoSpeaker.Native' -as [type])) {
     Add-Type -Path $nativeSource -ErrorAction Stop
 }
+$mouseSource = Join-Path $PSScriptRoot 'NoSpeaker.Mouse.cs'
+if (-not (Test-Path -LiteralPath $mouseSource -PathType Leaf)) {
+    throw "The mouse haptics support file is missing: $mouseSource"
+}
+if (-not ('NoSpeaker.Mouse' -as [type])) {
+    Add-Type -Path $mouseSource -ErrorAction Stop
+}
+. (Join-Path $PSScriptRoot 'NoSpeaker.Mouse.ps1')
 
 function Show-Help {
     @'
@@ -334,4 +342,6 @@ function Invoke-NoSpeakerCli {
     }
 }
 
-Export-ModuleMember -Function Invoke-NoSpeakerSpeech, Invoke-NoSpeakerSong, Invoke-NoSpeakerSparkle, Invoke-NoSpeakerTouch, Invoke-NoSpeakerShow, Invoke-NoSpeakerCli
+Export-ModuleMember -Function Invoke-NoSpeakerSpeech, Invoke-NoSpeakerSong, Invoke-NoSpeakerSparkle, Invoke-NoSpeakerTouch, Invoke-NoSpeakerShow, Invoke-NoSpeakerCli, `
+    Get-NoSpeakerMouse, Invoke-NoSpeakerMouseHaptic, Invoke-NoSpeakerMouseRhythm, Invoke-NoSpeakerMouseSparkle, `
+    Invoke-NoSpeakerMouseHeartbeat

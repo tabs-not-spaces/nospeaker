@@ -147,6 +147,28 @@ contact at a time and warns if no touch is detected or touch input is unavailabl
 To make the module available by name from any directory, copy the complete `NoSpeaker` directory to a
 directory in `$env:PSModulePath`, then run `Import-Module NoSpeaker`.
 
+### Logitech MX Master 4 on Windows and macOS
+
+The MX Master 4 has a small haptic motor under its thumb rest. It can't be given a frequency, so it can't
+speak or play a tune. It only plays tactile waveforms built into the mouse, such as `KNOCK`, `JINGLE` and
+`SHARP_COLLISION`. NoSpeaker can play those waveforms one at a time or as rhythms:
+
+```powershell
+Get-NoSpeakerMouse                                    # name, connection, intensity, supported waveforms
+Invoke-NoSpeakerMouseHaptic KNOCK -Count 3 -Interval 0.25
+Invoke-NoSpeakerMouseSparkle
+Invoke-NoSpeakerMouseHeartbeat
+Invoke-NoSpeakerMouseRhythm -Tempo 140 -Pattern @(
+    @{ Waveform = 'SHARP_COLLISION'; Beats = 0.5 }
+    @{ Waveform = 'Rest';            Beats = 0.5 }
+    @{ Waveform = 'KNOCK';           Beats = 1 }
+)
+```
+
+These commands work on Windows and macOS, over Bluetooth or a Logi Bolt receiver. Haptic feedback must be
+turned on in Logi Options+. macOS may ask you to give your terminal Input Monitoring permission. Press Ctrl+C
+to stop a pattern.
+
 ## 04 / needs
 
 A Force Touch trackpad (built into MacBooks from 2015 on, or a Magic Trackpad 2 or newer), a macOS version
@@ -164,6 +186,9 @@ The tested machines above were tested with the original Swift build. The PowerSh
 tested on physical trackpad hardware. A Magic Trackpad and macOS versions older than 15 are also untested.
 MultitouchSupport is private, so an update could remove functions it uses, and loudness differs between
 trackpads. If you try it on another Mac, open an issue with your model, your macOS version and how it sounded.
+
+The mouse commands need a Logitech MX Master 4 on Windows or macOS with PowerShell 7.4 or newer. They have not
+yet been tested on a physical mouse.
 
 ## 05 / how it works
 
@@ -219,6 +244,8 @@ each line as it speaks.
 provides the reusable commands and show flow, with its manifest in [NoSpeaker.psd1](NoSpeaker/NoSpeaker.psd1).
 [NoSpeaker.Native.cs](NoSpeaker/NoSpeaker.Native.cs) supplies the macOS interop, speech analysis and timing-sensitive haptics;
 PowerShell compiles it at launch using its .NET runtime.
+[NoSpeaker.Mouse.cs](NoSpeaker/NoSpeaker.Mouse.cs) talks to the MX Master 4 over HID++ 2.0 (haptics feature `0x19B0`),
+through the Windows HID API or macOS IOKit, and [NoSpeaker.Mouse.ps1](NoSpeaker/NoSpeaker.Mouse.ps1) adds the mouse commands.
 Run the non-hardware checks with `pwsh -NoProfile -File ./tests/NoSpeaker.Tests.ps1`.
 
 ## 06 / caveats
