@@ -68,16 +68,43 @@ Invoke-NoSpeakerSpeech "Hello from my trackpad"
 Invoke-NoSpeakerSpeech "Hello" -Voice Daniel -External
 Invoke-NoSpeakerSparkle
 Invoke-NoSpeakerTouch
-
-$song = @(
-    @{ Note = 'C6'; Beats = 1 }
-    @{ Note = 'E6'; Beats = 0.5 }
-    @{ Note = 'G6'; Beats = 0.5 }
-    @{ Note = 'Rest'; Beats = 1 }
-    @{ Note = 'C7'; Beats = 2 }
-)
-Invoke-NoSpeakerSong -Notes $song -Tempo 120 -Level 0.8
 Invoke-NoSpeakerShow -Plain
+```
+
+Try this original, upbeat game-style melody:
+
+```powershell
+$song = @(
+    @{ Note = 'G5'; Beats = 0.5 }
+    @{ Note = 'B5'; Beats = 0.5 }
+    @{ Note = 'D6'; Beats = 1 }
+    @{ Note = 'B5'; Beats = 0.5 }
+    @{ Note = 'A5'; Beats = 0.5 }
+    @{ Note = 'G5'; Beats = 0.5 }
+    @{ Note = 'Rest'; Beats = 0.5 }
+
+    @{ Note = 'E6'; Beats = 0.5 }
+    @{ Note = 'D6'; Beats = 0.5 }
+    @{ Note = 'B5'; Beats = 1 }
+    @{ Note = 'A5'; Beats = 0.5 }
+    @{ Note = 'G5'; Beats = 0.5 }
+    @{ Note = 'F#5'; Beats = 1 }
+
+    @{ Note = 'G5'; Beats = 0.5 }
+    @{ Note = 'A5'; Beats = 0.5 }
+    @{ Note = 'B5'; Beats = 0.5 }
+    @{ Note = 'D6'; Beats = 0.5 }
+    @{ Note = 'E6'; Beats = 1 }
+    @{ Note = 'F#6'; Beats = 1 }
+
+    @{ Note = 'G6'; Beats = 1 }
+    @{ Note = 'D6'; Beats = 0.5 }
+    @{ Note = 'B5'; Beats = 0.5 }
+    @{ Note = 'A5'; Beats = 0.5 }
+    @{ Note = 'F#5'; Beats = 0.5 }
+    @{ Note = 'G5'; Beats = 1 }
+)
+Invoke-NoSpeakerSong -Notes $song -Tempo 150 -Level 0.8
 ```
 
 Each song entry is a hashtable with `Note` and `Beats`. Notes use scientific pitch notation with optional
