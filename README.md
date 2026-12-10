@@ -16,7 +16,7 @@ There's no speaker in a MacBook trackpad, just a small haptic motor that taps th
 NO SPEAKER drives that motor up to 4,000 times a second, fast enough to make sound you can hear, and turns it
 into a voice. It talks, sings, raps, and becomes an instrument under your finger.
 
-One command. About a minute and a half. No speakers used.
+One command. No speakers used.
 
 [Watch the demo on X](https://x.com/codycollier/status/2124505859883716918), with the sound on.
 
@@ -28,7 +28,8 @@ One command. About a minute and a half. No speakers used.
 [ hands off the glass ]  until it asks you to touch it
 ```
 
-**Space** skips a part. **q** or **Ctrl-C** goes to the end.
+In an interactive terminal, **Space** skips a part. **q** or **Ctrl-C** goes to the end.
+These controls are not available in `--plain` mode.
 
 ## 02 / run it
 
@@ -38,18 +39,22 @@ One command. About a minute and a half. No speakers used.
 curl -fsSL a90.com/nospeaker | sh
 ```
 
-Downloads the latest release to `~/.local/bin/nospeaker` and starts the show. `a90.com/nospeaker` points
-to [play.sh](play.sh) in this repo, so you can read what it runs first.
+Downloads the latest release to `~/.local/bin` and starts the show. It needs PowerShell 7.4 or newer
+(`pwsh`) already installed. `a90.com/nospeaker` points to [play.sh](play.sh) in this repo, so you can
+read what it runs first. This installer requires a release built from the PowerShell version; existing
+Swift release archives do not include its support files.
 
 `[ download ]`
 
-Grab `nospeaker.zip` from the [latest release](https://github.com/os6/nospeaker/releases/latest),
-unzip it and run `./nospeaker` in Terminal. Signed with a Developer ID and notarized by Apple.
+Install PowerShell 7.4 or newer, grab `nospeaker.zip` from the
+[latest release](https://github.com/os6/nospeaker/releases/latest), unzip it and run `./nospeaker` in
+Terminal. The archive contains the launcher, the PowerShell app and its native interop source; it does
+not contain a compiled or notarized binary.
 
 `[ from source ]`
 
-Needs Xcode or the Command Line Tools (`xcode-select --install`). Builds one program for Apple Silicon
-and Intel Macs. Built with only the Command Line Tools, the Intel part needs macOS 13 or later.
+Needs PowerShell 7.4 or newer (`pwsh`); Xcode and Swift are not needed. `build.sh` checks that the
+PowerShell and native support source load, then packages the three files for a release.
 
 ```sh
 git clone https://github.com/os6/nospeaker
@@ -57,6 +62,14 @@ cd nospeaker
 ./build.sh
 ./nospeaker
 ```
+
+PowerShell uses its bundled .NET runtime to compile the C# interop and audio engine when the app starts.
+Run `./build.sh` on a machine with PowerShell installed to create `dist/nospeaker.zip`.
+To remove an installation, delete `~/.local/bin/nospeaker`, `~/.local/bin/nospeaker.ps1`, and
+`~/.local/bin/NoSpeaker.Native.cs`.
+
+The rewrite uses simpler static terminal screens than the Swift show and does not detect speaker mute state;
+mute the Mac yourself before starting.
 
 ## 03 / play with it
 
@@ -72,8 +85,9 @@ cd nospeaker
 
 ## 04 / needs
 
-A Force Touch trackpad (built into MacBooks from 2015 on, or a Magic Trackpad 2 or newer), and macOS 12 or
-later. Without a Force Touch trackpad, it says so and exits.
+A Force Touch trackpad (built into MacBooks from 2015 on, or a Magic Trackpad 2 or newer), a macOS version
+supported by your PowerShell installation, and PowerShell 7.4 or newer. Without a Force Touch trackpad, it
+says so and exits.
 
 ```text
 tested on
@@ -82,9 +96,10 @@ MacBook Pro (Mac17,10)         M5 Max   macOS 27.2.1   everything works
 MacBook Pro (MacBookPro15,1)   Intel    macOS 15.7.4   works, built from source
 ```
 
-Not tested yet: a Magic Trackpad, and versions of macOS older than 15. MultitouchSupport is private, so
-older systems may lack the functions it uses, and loudness differs between trackpads. If you try it on another
-Mac, open an issue with your model, your macOS version and how it sounded.
+The tested machines above were tested with the original Swift build. The PowerShell rewrite has not yet been
+tested on physical trackpad hardware. A Magic Trackpad and macOS versions older than 15 are also untested.
+MultitouchSupport is private, so an update could remove functions it uses, and loudness differs between
+trackpads. If you try it on another Mac, open an issue with your model, your macOS version and how it sounded.
 
 ## 05 / how it works
 
@@ -133,10 +148,13 @@ restarted on every beat of the pitch, so they buzz like a voice instead of whist
 become quick bursts of high tones. Two resonances beat three: in a blind test they were clearer, and louder,
 because the motor's strength is split fewer ways.
 
-It sounds robotic, and it's much easier to follow when you can read along, which is why the show types every
-line as it speaks.
+It sounds robotic, and it's much easier to follow when you can read along, which is why the show displays
+each line as it speaks.
 
-**The code.** One Swift file, [nospeaker.swift](nospeaker.swift), with no dependencies.
+**The code.** [nospeaker.ps1](nospeaker.ps1) handles the command line and show flow.
+[NoSpeaker.Native.cs](NoSpeaker.Native.cs) supplies the macOS interop, speech analysis and timing-sensitive haptics;
+PowerShell compiles it at launch using its .NET runtime.
+Run the non-hardware checks with `pwsh -NoProfile -File ./tests/NoSpeaker.Tests.ps1`.
 
 ## 06 / caveats
 
