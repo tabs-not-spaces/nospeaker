@@ -10,6 +10,7 @@
         'Invoke-NoSpeakerSpeech'
         'Invoke-NoSpeakerSong'
         'Invoke-NoSpeakerSparkle'
+        'Invoke-NoSpeakerTouch'
         'Invoke-NoSpeakerShow'
         'Invoke-NoSpeakerCli'
     )

@@ -67,6 +67,7 @@ Import-Module ./NoSpeaker/NoSpeaker.psd1
 Invoke-NoSpeakerSpeech "Hello from my trackpad"
 Invoke-NoSpeakerSpeech "Hello" -Voice Daniel -External
 Invoke-NoSpeakerSparkle
+Invoke-NoSpeakerTouch
 
 $song = @(
     @{ Note = 'C6'; Beats = 1 }
@@ -84,6 +85,10 @@ sharps (such as `F#5`) or `Rest`; supported pitches are 100–4,000 Hz. Beats mu
 most 64, tempo is 20–400 beats per minute (default 120), and level is 0–1 (default 1). Commands also accept
 `-External` for a Magic Trackpad. Module commands run synchronously and open and close the trackpad for each
 call; the show retains its interactive controls.
+
+`Invoke-NoSpeakerTouch` waits up to 8 seconds for a finger, then plays for 12 seconds. Slide left or right
+to change pitch, move up or down to adjust vibrato, and change contact size to adjust volume. It follows one
+contact at a time and warns if no touch is detected or touch input is unavailable.
 
 To make the module available by name from any directory, copy the complete `NoSpeaker` directory to a
 directory in `$env:PSModulePath`, then run `Import-Module NoSpeaker`.

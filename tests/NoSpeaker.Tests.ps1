@@ -91,16 +91,22 @@ $module = Get-Module NoSpeaker
 Assert ($null -ne (Get-Command Invoke-NoSpeakerSpeech -ErrorAction SilentlyContinue)) 'Speech should be exported.'
 Assert ($null -ne (Get-Command Invoke-NoSpeakerSong -ErrorAction SilentlyContinue)) 'Song playback should be exported.'
 Assert ($null -ne (Get-Command Invoke-NoSpeakerSparkle -ErrorAction SilentlyContinue)) 'Sparkle should be exported.'
+Assert ($null -ne (Get-Command Invoke-NoSpeakerTouch -ErrorAction SilentlyContinue)) 'Touch playback should be exported.'
 Assert ($null -ne (Get-Command Invoke-NoSpeakerShow -ErrorAction SilentlyContinue)) 'The show should be exported.'
 
 $sparkleTest = @'
 Add-Type @"
 namespace NoSpeaker {
     public static class Native {
-        public static int Opened, Played, Closed;
-        public static bool External;
+        public static int Opened, Played, Closed, TouchCalls;
+        public static bool External, TouchDetected = true, ThrowOnTouch;
         public static void Initialize(bool external) { Opened++; External = external; }
         public static void Sparkle() { Played++; }
+        public static bool TouchPlay() {
+            TouchCalls++;
+            if (ThrowOnTouch) throw new System.InvalidOperationException("Touch failed");
+            return TouchDetected;
+        }
         public static void Close() { Closed++; }
     }
 }
@@ -110,6 +116,23 @@ Invoke-NoSpeakerSparkle -External
 if ([NoSpeaker.Native]::Opened -ne 1 -or [NoSpeaker.Native]::Played -ne 1 -or
     [NoSpeaker.Native]::Closed -ne 1 -or -not [NoSpeaker.Native]::External) {
     throw 'Sparkle must open the selected trackpad, play, and close it.'
+}
+Invoke-NoSpeakerTouch -External
+if ([NoSpeaker.Native]::Opened -ne 2 -or [NoSpeaker.Native]::TouchCalls -ne 1 -or
+    [NoSpeaker.Native]::Closed -ne 2 -or -not [NoSpeaker.Native]::External) {
+    throw 'Touch playback must open the selected trackpad, play, and close it.'
+}
+[NoSpeaker.Native]::TouchDetected = $false
+Invoke-NoSpeakerTouch -WarningVariable touchWarning -WarningAction SilentlyContinue
+if ($touchWarning -notmatch 'No touch detected' -or [NoSpeaker.Native]::External -or
+    [NoSpeaker.Native]::Closed -ne 3) {
+    throw 'Unavailable touch must produce a warning and close the trackpad.'
+}
+[NoSpeaker.Native]::ThrowOnTouch = $true
+$failed = $false
+try { Invoke-NoSpeakerTouch } catch { $failed = $_.Exception.ToString() -match 'Touch failed' }
+if (-not $failed -or [NoSpeaker.Native]::Closed -ne 4) {
+    throw 'Touch errors must propagate and close the trackpad.'
 }
 '@
 $oldTestModulePath = $env:NoSpeakerTestModulePath

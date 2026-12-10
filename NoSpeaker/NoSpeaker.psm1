@@ -258,6 +258,16 @@ function Invoke-NoSpeakerSparkle {
     }
 }
 
+function Invoke-NoSpeakerTouch {
+    [CmdletBinding()]
+    param([switch]$External)
+    Invoke-NoSpeakerSession $External {
+        if (-not [NoSpeaker.Native]::TouchPlay()) {
+            Write-Warning 'No touch detected within 8 seconds, or touch input is unavailable.'
+        }
+    }
+}
+
 function Invoke-NoSpeakerShow {
     [CmdletBinding()]
     param([string]$Voice, [switch]$External, [switch]$Dark, [switch]$Plain)
@@ -324,4 +334,4 @@ function Invoke-NoSpeakerCli {
     }
 }
 
-Export-ModuleMember -Function Invoke-NoSpeakerSpeech, Invoke-NoSpeakerSong, Invoke-NoSpeakerSparkle, Invoke-NoSpeakerShow, Invoke-NoSpeakerCli
+Export-ModuleMember -Function Invoke-NoSpeakerSpeech, Invoke-NoSpeakerSong, Invoke-NoSpeakerSparkle, Invoke-NoSpeakerTouch, Invoke-NoSpeakerShow, Invoke-NoSpeakerCli
