@@ -107,6 +107,33 @@ $song = @(
 Invoke-NoSpeakerSong -Notes $song -Tempo 150 -Level 0.8
 ```
 
+For a hip-hop-style beat, try this four-bar pattern at 92 BPM. Low `C3` hits stand in for a kick,
+`D5` for a snare, and short `B7` hits for hi-hats. These are pitched approximations, not drum samples:
+`Invoke-NoSpeakerSong` is monophonic, so each hat follows rather than overlaps the kick or snare.
+
+```powershell
+Import-Module ./NoSpeaker/NoSpeaker.psd1
+
+$beat = @(
+    foreach ($bar in 0..3) {
+        foreach ($step in 0..15) {
+            # Sixteenth-note grid: snare on beats 2 and 4, with syncopated kicks.
+            $hit = if ($step -in @(0, 6, 10)) { 'C3' }
+                elseif ($step -in @(4, 12)) { 'D5' }
+                elseif ($step -eq 11) { 'G3' }
+                else { 'Rest' }
+            @{ Note = $hit; Beats = 0.125 }
+
+            # Eighth-note hats, plus a short roll at the end of each bar.
+            $hat = if ($step % 2 -eq 0 -or $step -eq 15) { 'B7' } else { 'Rest' }
+            @{ Note = $hat; Beats = 0.0625 }
+            @{ Note = 'Rest'; Beats = 0.0625 }
+        }
+    }
+)
+Invoke-NoSpeakerSong -Notes $beat -Tempo 92 -Level 0.8
+```
+
 Each song entry is a hashtable with `Note` and `Beats`. Notes use scientific pitch notation with optional
 sharps (such as `F#5`) or `Rest`; supported pitches are 100–4,000 Hz. Beats must be greater than zero and at
 most 64, tempo is 20–400 beats per minute (default 120), and level is 0–1 (default 1). Commands also accept
